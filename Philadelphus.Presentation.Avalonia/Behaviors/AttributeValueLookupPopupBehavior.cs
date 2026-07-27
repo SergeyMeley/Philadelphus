@@ -16,6 +16,7 @@ namespace Philadelphus.Presentation.Avalonia.Behaviors;
 /// </summary>
 public sealed class AttributeValueLookupPopupBehavior
 {
+    private const string DragHandleName = "DragHandle";
     private const string ValueCellClass = "attributeValue";
 
     private AttributeValueLookupPopupBehavior()
@@ -56,14 +57,21 @@ public sealed class AttributeValueLookupPopupBehavior
 
     private sealed class Controller : IDisposable
     {
+        private const double InitialHorizontalOffset = 0;
+        private const double InitialVerticalOffset = 2;
         private static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(350);
 
         private readonly DataGrid _dataGrid;
         private readonly Popup _popup;
         private readonly Control _popupContent;
+        private readonly Control _dragHandle;
         private readonly DispatcherTimer _closeTimer;
         private readonly HashSet<ComboBox> _comboBoxes = [];
         private readonly HashSet<ComboBox> _openDropDowns = [];
+        private IPointer? _dragPointer;
+        private PixelPoint _dragStartPointerPosition;
+        private double _dragStartHorizontalOffset;
+        private double _dragStartVerticalOffset;
         private bool _isEditing;
         private bool _suppressGridPointerExited;
 
@@ -73,6 +81,11 @@ public sealed class AttributeValueLookupPopupBehavior
             _popup = popup;
             _popupContent = popup.Child
                 ?? throw new ArgumentException("Popup не содержит визуального содержимого.", nameof(popup));
+            _dragHandle = _popupContent
+                .GetVisualDescendants()
+                .OfType<Control>()
+                .SingleOrDefault(control => control.Name == DragHandleName)
+                ?? throw new ArgumentException("Popup не содержит область перемещения.", nameof(popup));
             _closeTimer = new DispatcherTimer { Interval = CloseDelay };
             _closeTimer.Tick += OnCloseTimerTick;
 
@@ -88,7 +101,12 @@ public sealed class AttributeValueLookupPopupBehavior
                 handledEventsToo: true);
             _popupContent.PointerEntered += OnPopupPointerEntered;
             _popupContent.PointerExited += OnPointerExited;
+            _dragHandle.PointerPressed += OnDragHandlePointerPressed;
+            _dragHandle.PointerMoved += OnDragHandlePointerMoved;
+            _dragHandle.PointerReleased += OnDragHandlePointerReleased;
+            _dragHandle.PointerCaptureLost += OnDragHandlePointerCaptureLost;
             _popup.PropertyChanged += OnPopupPropertyChanged;
+            _popup.Closed += OnPopupClosed;
             _popup.AddHandler(
                 InputElement.KeyDownEvent,
                 OnKeyDown,
@@ -108,7 +126,12 @@ public sealed class AttributeValueLookupPopupBehavior
             _dataGrid.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
             _popupContent.PointerEntered -= OnPopupPointerEntered;
             _popupContent.PointerExited -= OnPointerExited;
+            _dragHandle.PointerPressed -= OnDragHandlePointerPressed;
+            _dragHandle.PointerMoved -= OnDragHandlePointerMoved;
+            _dragHandle.PointerReleased -= OnDragHandlePointerReleased;
+            _dragHandle.PointerCaptureLost -= OnDragHandlePointerCaptureLost;
             _popup.PropertyChanged -= OnPopupPropertyChanged;
+            _popup.Closed -= OnPopupClosed;
             _popup.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
             foreach (var comboBox in _comboBoxes)
             {
@@ -117,7 +140,9 @@ public sealed class AttributeValueLookupPopupBehavior
             }
             _comboBoxes.Clear();
             _openDropDowns.Clear();
+            CompleteDrag(releasePointer: true);
             Close();
+            ResetPopupPosition();
         }
 
         private void OnDataGridPointerMoved(object? sender, PointerEventArgs eventArgs)
@@ -155,6 +180,105 @@ public sealed class AttributeValueLookupPopupBehavior
 
         private void OnPopupPointerEntered(object? sender, PointerEventArgs eventArgs) =>
             _closeTimer.Stop();
+
+        private void OnDragHandlePointerPressed(
+            object? sender,
+            PointerPressedEventArgs eventArgs)
+        {
+            if (_dragPointer != null
+                || eventArgs.GetCurrentPoint(_dragHandle).Properties.IsLeftButtonPressed == false
+                || TryGetScreenPosition(eventArgs, out var pointerPosition, out _) == false)
+                return;
+
+            _closeTimer.Stop();
+            _dragPointer = eventArgs.Pointer;
+            _dragStartPointerPosition = pointerPosition;
+            _dragStartHorizontalOffset = _popup.HorizontalOffset;
+            _dragStartVerticalOffset = _popup.VerticalOffset;
+            eventArgs.Pointer.Capture(_dragHandle);
+            eventArgs.Handled = true;
+        }
+
+        private void OnDragHandlePointerMoved(object? sender, PointerEventArgs eventArgs)
+        {
+            if (ReferenceEquals(eventArgs.Pointer, _dragPointer) == false)
+                return;
+
+            if (eventArgs.GetCurrentPoint(_dragHandle).Properties.IsLeftButtonPressed == false)
+            {
+                CompleteDrag(releasePointer: true);
+                return;
+            }
+
+            if (TryGetScreenPosition(eventArgs, out var pointerPosition, out var renderScaling))
+            {
+                _popup.HorizontalOffset = _dragStartHorizontalOffset
+                    + (pointerPosition.X - _dragStartPointerPosition.X) / renderScaling;
+                _popup.VerticalOffset = _dragStartVerticalOffset
+                    + (pointerPosition.Y - _dragStartPointerPosition.Y) / renderScaling;
+            }
+
+            eventArgs.Handled = true;
+        }
+
+        private void OnDragHandlePointerReleased(
+            object? sender,
+            PointerReleasedEventArgs eventArgs)
+        {
+            if (ReferenceEquals(eventArgs.Pointer, _dragPointer) == false)
+                return;
+
+            CompleteDrag(releasePointer: true);
+            eventArgs.Handled = true;
+        }
+
+        private void OnDragHandlePointerCaptureLost(
+            object? sender,
+            PointerCaptureLostEventArgs eventArgs) =>
+            CompleteDrag(releasePointer: false);
+
+        private bool TryGetScreenPosition(
+            PointerEventArgs eventArgs,
+            out PixelPoint screenPosition,
+            out double renderScaling)
+        {
+            var topLevel = TopLevel.GetTopLevel(_dragHandle);
+            if (topLevel == null)
+            {
+                screenPosition = default;
+                renderScaling = 1;
+                return false;
+            }
+
+            screenPosition = topLevel.PointToScreen(eventArgs.GetPosition(topLevel));
+            renderScaling = topLevel.RenderScaling;
+            return true;
+        }
+
+        private void CompleteDrag(bool releasePointer)
+        {
+            var pointer = _dragPointer;
+            if (pointer == null)
+                return;
+
+            _dragPointer = null;
+            if (releasePointer)
+                pointer.Capture(null);
+            if (_popupContent.IsPointerOver == false)
+                ScheduleClose();
+        }
+
+        private void OnPopupClosed(object? sender, EventArgs eventArgs)
+        {
+            CompleteDrag(releasePointer: true);
+            ResetPopupPosition();
+        }
+
+        private void ResetPopupPosition()
+        {
+            _popup.HorizontalOffset = InitialHorizontalOffset;
+            _popup.VerticalOffset = InitialVerticalOffset;
+        }
 
         private void CompletePopupOpening()
         {
@@ -228,7 +352,9 @@ public sealed class AttributeValueLookupPopupBehavior
 
         private void ScheduleClose()
         {
-            if (_popup.IsOpen == false || _closeTimer.IsEnabled)
+            if (_popup.IsOpen == false
+                || _dragPointer != null
+                || _closeTimer.IsEnabled)
                 return;
 
             _closeTimer.Start();
@@ -237,7 +363,8 @@ public sealed class AttributeValueLookupPopupBehavior
         private void OnCloseTimerTick(object? sender, EventArgs eventArgs)
         {
             _closeTimer.Stop();
-            if (_popupContent.IsPointerOver == false
+            if (_dragPointer == null
+                && _popupContent.IsPointerOver == false
                 && _openDropDowns.Count == 0)
                 Close();
         }

@@ -13,12 +13,16 @@
             CornerRadius="4">
         <Grid RowDefinitions="Auto,*,Auto"
               RowSpacing="8">
-            <StackPanel Orientation="Horizontal"
-                        Spacing="4">
-                <TextBlock FontWeight="SemiBold"
-                           Text="Расширенный выбор значения:" />
-                <TextBlock Text="{Binding Attribute.Name}" />
-            </StackPanel>
+            <Border x:Name="DragHandle"
+                    Background="Transparent"
+                    Cursor="SizeAll">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4">
+                    <TextBlock FontWeight="SemiBold"
+                               Text="Расширенный выбор значения:" />
+                    <TextBlock Text="{Binding Attribute.Name}" />
+                </StackPanel>
+            </Border>
 
             <controls:LeaveValueLookupControl Grid.Row="1" />
 
