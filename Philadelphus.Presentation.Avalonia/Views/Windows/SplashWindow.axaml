@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:localControls="using:Philadelphus.Presentation.Avalonia.Controls"
         x:Class="Philadelphus.Presentation.Avalonia.Views.Windows.SplashWindow"
         Width="420"
-        Height="240"
+        Height="280"
         CanResize="False"
         SystemDecorations="None"
         ShowInTaskbar="False"
@@ -17,27 +18,31 @@
     <Border Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
             BorderThickness="1"
-            CornerRadius="8">
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
-            <Image Source="/Assets/Icons/philadelphus_logo_64.png"
-                   Width="64" Height="64" HorizontalAlignment="Center" />
-            <TextBlock Text="Чубушник"
-                       FontSize="34" FontWeight="SemiBold"
-                       HorizontalAlignment="Center" />
-            <TextBlock x:Name="StatusText"
-                       Text="Подготовка запуска..."
-                       Width="280"
-                       TextAlignment="Center"
-                       TextWrapping="Wrap"
-                       FontSize="13"
-                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                       HorizontalAlignment="Center" />
-            <ProgressBar IsIndeterminate="True" Width="240" Height="4" Margin="0,4,0,0" />
-            <TextBlock x:Name="ElapsedText"
-                       Text=" "
-                       FontSize="11"
-                       Foreground="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
+            CornerRadius="8"
+            ClipToBounds="True">
+        <Grid RowDefinitions="*,Auto">
+            <localControls:ThemedGif Grid.Row="0"
+                                     Animation="philadelphus-growth-animation"
+                                     Stretch="Uniform" />
+            <Border Grid.Row="1"
+                    Background="#CC000000"
+                    Padding="12,8">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="StatusText"
+                               Text="Подготовка запуска..."
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               FontSize="13"
+                               Foreground="White"
+                               HorizontalAlignment="Stretch" />
+                    <ProgressBar IsIndeterminate="True" Width="240" Height="4" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="ElapsedText"
+                               Text=" "
+                               FontSize="11"
+                               Foreground="White"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
     </Border>
 </Window>

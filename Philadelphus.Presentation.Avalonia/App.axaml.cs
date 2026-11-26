@@ -101,7 +101,7 @@ namespace Philadelphus.Presentation.Avalonia
                 splash.SetStatus("Открываю приложение...");
 
                 // Минимальное время показа splash, чтобы он не мелькал на быстром старте.
-                const long MinSplashMs = 1200;
+                const long MinSplashMs = 4500;
                 var elapsed = Environment.TickCount64 - startedAt;
                 if (elapsed < MinSplashMs)
                 {

@@ -19,6 +19,7 @@
     <!-- Иконки из нейтральной solution-папки Assets линкуются как AvaloniaResource:
          доступны по avares://Philadelphus.Presentation.Avalonia/Assets/Icons/... -->
     <AvaloniaResource Include="..\Assets\Icons\**" Link="Assets\Icons\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\Assets\Animations\**" Link="Assets\Animations\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,6 +28,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.18" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.8" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Labs.Gif" Version="11.3.1" />
     <!-- Сторонний Ribbon (MIT). Проверка совместимости с Avalonia 11.3 — контрольной сборкой. -->
     <PackageReference Include="Ribbon.Avalonia" Version="0.9.0" />
     <!-- Диагностика (DevTools) только в Debug -->
